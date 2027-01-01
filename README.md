@@ -7,6 +7,8 @@ A single-player monster truck freestyle game. One file (`index.html`), no build 
 **Play on a Mac without the internet:** double-click `Play.command` (starts a small local web server and opens the game in the browser).
 It has to be served that way; opening `index.html` straight from Finder will not load.
 
+**Target machine:** the Batocera NUC is the only system this game is tuned for. Specs, Electron launch path, and the 1080p60 picture budget are in [`docs/target-hardware.md`](docs/target-hardware.md).
+
 ## Controls
 
 | PS4 pad | Keyboard | Does |
@@ -57,7 +59,7 @@ Everything is drawn in code; there are no picture or model files to download.
 - The sedan, hatch and wagon have hollow cabins. Each has six panes of glass, a dashboard, seats and a different grille.
 - Stands: stepped concrete with one small body and head per seat (two instanced batches). Tyre tracks are a
   recycled strip per wheel (`layTrack`).
-- `window.MT_LOW = true` (set by the Batocera wrapper) cuts the crowd, shadow size, clouds and track length.
+- `window.MT_LOW = true` (set by the Batocera wrapper) is the Vega 8 scene budget: thinner crowd, 1024 shadow maps, shorter track history.
 - Limit: it is "more realistic", not photo-real. Photo textures or scanned models would be the next step and need downloads.
 
 ## Title sequence (2 Dec 2026)
@@ -79,7 +81,7 @@ The engine is the main sound and is made in code, with no sound files. `engineDS
 
 ## Picture (3 Dec 2026)
 
-- **Screen effects** (`vendor/post`, three.js add-ons): soft contact shadows, glow on bright lights and chrome, and a film look (contrast, cool shadows, darker corners, grain). Three levels: BEST, GOOD (no contact shadows), FAST (none). The level is remembered in `localStorage.mtaQ`, starts at GOOD on the Batocera box, and drops one step by itself if the picture stays under about 42 frames a second. `GTAOPass.js` has one local change: it also skips sprites and anything with `userData.noAO`.
+- **Screen effects** (`vendor/post`, three.js add-ons): soft contact shadows, glow on bright lights and chrome, and a film look (contrast, cool shadows, darker corners, grain). Three levels: BEST, GOOD (no contact shadows), FAST (none). The level is remembered in `localStorage.mtaQ`. On the Batocera box a fresh install starts at GOOD and draws 1920×1080; if a stretch of frames stays under about 57 a second, GOOD drops to FAST and the picture stays at 1080p. `GTAOPass.js` has one local change: it also skips sprites and anything with `userData.noAO`.
 - **Photo textures** (`textures/`, Poly Haven, CC0; sources in `textures/SOURCE.md`): real dirt and concrete. If a file is missing the drawn textures are used.
 - **Truck and stadium**: tapered cab, wheel-arch flares, blower, mud on the sills, lettering on the tyres; a big screen at each end shows each trick.
 - **Car crush** (13 Dec 2026) uses ten sections per car, five along each side. The truck presses across the width of each tyre. A hard landing pulls nearby panels down too. Each section resists more as it flattens. `shapeCar` sets the height the truck rides over. `foldPanels` bends the bodywork and leaves dents and rubber marks where the tyres pressed.
@@ -91,13 +93,20 @@ The engine is the main sound and is made in code, with no sound files. `engineDS
 - **Unicorn truck** (`UNICORN THUNDER`, the last paint, `uni: true` in `PAINTS`): our own design. Gold spiral horn, ears, rainbow mane and tail, glitter paint that shifts colour, twinkling stars, eyelashes over the headlights, no mud. The extra parts live in `uniG` and show only for that paint. It does not use any real truck's name, logo or body shape; keep it that way.
 - Test hooks: `MT.setQ(0..2)`, `MT.setPaint(0..8)`, `MT.q()`, `MT.post`, `MT.PHOTO`.
 
+## Night stadium (1 Jan 2027)
+
+Picture pass for the one Batocera machine (`docs/target-hardware.md`): native 1080p, GOOD by default, Vega 8 scene budget (`MT_LOW`) kept.
+Night sky with stars, moon and a warm horizon; brighter floodlight fill; warmer dirt; flags above the stands and tyre stacks
+along the boards; clearer crowd shirts; darker tyre tracks and thicker dust; gold-edged HUD panels and a menu card.
+No new downloads, and the driving, scoring and damage rules are the same.
+
 ## Working on it together
 
 The code and the browser version are both in this public repo, https://github.com/reidstephen11/play-monster-truck-arena, branch `main`. GitHub Pages serves the same `index.html`, so a push to `main` updates the play link a minute or so later. Clone it, run `Play.command` (or any local web server in the folder), edit `index.html`. To let someone else work on it, add them under Settings > Collaborators on GitHub.
 
 ## Batocera
 
-`batocera/deploy.sh [host]` asks for the box's password (or takes it from `BATOCERA_PASSWORD`), then installs it on batocera-nuc beside Over the Cape and 4WD Simulator (it copies the Electron
-runtime already on the box, and adds the launcher, cover picture and menu entry). **Installed 2 Dec 2026**; the copy on the
-box matched this folder's `index.html`. It was not launched there, so frame rate, sound and controller on the box are untested.
+`batocera/deploy.sh [host]` asks for the box's password (or takes it from `BATOCERA_PASSWORD`), then installs it on the Batocera NUC beside Over the Cape and 4WD Simulator (it copies the Electron
+runtime already on the box, and adds the launcher, cover picture and menu entry). The box has no web browser; the port runs in Electron. Hardware and launch details: [`docs/target-hardware.md`](docs/target-hardware.md).
+**Installed 2 Dec 2026**; the copy on the box matched this folder's `index.html`. It was not launched there, so frame rate, sound and controller on the box are untested.
 `batocera/cover.png` is the title screen.
