@@ -7,9 +7,9 @@ const { pathToFileURL } = require('node:url');
 
 const ROOT = path.join(__dirname, 'game');
 
-// The box's graphics chip is modest, so draw at 2/3 of 1080p (same setting as Over the Cape).
-// The game draws at devicePixelRatio, so lower it.
-const DRAW_SCALE = `<script>Object.defineProperty(window, 'devicePixelRatio', { get: () => 2 / 3 }); window.MT_LOW = true; window.MT_BOX = true;</script>`;
+// This port runs on one machine: Ryzen 5 3500U, Vega 8, TV at 1920x1080.
+// Pin the draw scale to 1 so a 4K TV mode cannot raise the framebuffer above 1080p.
+const DRAW_SCALE = `<script>Object.defineProperty(window, 'devicePixelRatio', { get: () => 1 }); window.MT_LOW = true; window.MT_BOX = true;</script>`;
 
 app.setPath('userData', process.env.MTA_SAVE_DIR || '/userdata/saves/ports/MonsterTruckArena');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
