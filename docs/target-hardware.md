@@ -39,12 +39,13 @@ The same `index.html` is also what GitHub Pages serves. That browser copy is not
 
 ## Picture settings for this machine
 
-- Draw at the TV's 1920×1080. The Electron wrapper pins `devicePixelRatio` to 1, so a 4K TV mode cannot push the framebuffer above 1080p.
-- `MT_LOW` stays on. It is the scene budget for this Vega 8: half-density crowd, 1024 shadow maps, shorter tyre-track history. It is not a fallback for other computers.
-- Default picture level on a fresh install is **GOOD**: glow on bright lights and chrome, plus the film grade. Contact shadows (BEST) stay off. L3 / G can still change the level, and the choice is remembered.
-- If a stretch of frames runs slower than about 57 fps, GOOD drops to FAST. FAST on this box still draws 1920×1080; the old FAST pixel cap of 1600×900 does not apply here.
+- The TV stays 1920×1080. The Electron wrapper pins `devicePixelRatio` to 1. The game draws an internal 1280×720 buffer and stretches it to the TV. That is about 44% of the pixels of native 1080p.
+- `MT_LOW` stays on. It is the scene budget for this Vega 8: half-density crowd, shorter tyre-track history. On the box the shadow map is 512, MSAA is off, dust sprites are fewer and smaller, and the floodlight haze is tighter.
+- Default picture level on a fresh install is **FAST**. L3 / G can still change the level, and the choice is remembered. GOOD adds glow and the film grade on top of the 720p buffer.
+- If a stretch of frames stays under about 58 fps for one second of wall time, the game drops one step: BEST to GOOD, GOOD to FAST, then internal scale 0.85, 0.70, 0.55. Those auto drops are not saved. The next launch starts from the remembered picture level.
+- D-pad up, F8, or ` shows a frame-time readout. The same numbers are written every two seconds as `MTA fps=...` lines. The Electron wrapper copies those lines to stdout, so they land in `/userdata/system/logs/monster-truck-arena.log`.
 - The installer writes `ports["Monster Truck Arena.sh"].tdp=85` into `batocera.conf`. The comment in `deploy.sh` says that is 30 W while playing, because the chip's 15 W default starves the graphics.
 
 ## What has not been measured on the box
 
-The 2 Dec 2026 install note still applies: the game was copied to the machine, and frame rate, sound, and controller on the box were not timed there. Cloud measurements in this repo use software WebGL and are only a relative check.
+On 2 Jan 2027 the native-1080p build was played on the box at FAST. The GPU sat at 99% busy, clocks stayed around 700–825 MHz, and the chip was already near its thermal limit. Raising the GPU clock is not an option. The later 720p internal buffer is aimed at that GPU-bound case. Cloud measurements still use software WebGL and are only a relative check.

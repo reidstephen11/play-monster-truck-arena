@@ -8,7 +8,7 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.join(__dirname, 'game');
 
 // This port runs on one machine: Ryzen 5 3500U, Vega 8, TV at 1920x1080.
-// Pin the draw scale to 1 so a 4K TV mode cannot raise the framebuffer above 1080p.
+// Pin devicePixelRatio to 1. The page then draws below 1080p and stretches the canvas to the TV.
 const DRAW_SCALE = `<script>Object.defineProperty(window, 'devicePixelRatio', { get: () => 1 }); window.MT_LOW = true; window.MT_BOX = true;</script>`;
 
 app.setPath('userData', process.env.MTA_SAVE_DIR || '/userdata/saves/ports/MonsterTruckArena');
@@ -39,6 +39,12 @@ app.whenReady().then(() => {
   });
   win.webContents.on('did-finish-load', () => {
     win.webContents.insertCSS('* { cursor: none !important; }');
+  });
+  // Renderer console.log does not always reach the launcher log. Copy the fps lines through.
+  // Electron 45 still passes the old positional message; later versions only fill event.message.
+  win.webContents.on('console-message', (event, _level, message) => {
+    const text = typeof message === 'string' ? message : event && event.message;
+    if (String(text || '').startsWith('MTA ')) console.log(text);
   });
   // Batocera's exit hotkey sends Alt+F4. Quit on release, otherwise the menu behind
   // catches the same keypress and restarts itself.

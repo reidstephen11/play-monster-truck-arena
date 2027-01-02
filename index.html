@@ -22,6 +22,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d0f14;color:#fff;fon
 #kmh{font-size:64px;line-height:1}
 #live{left:0;right:0;bottom:74px;text-align:center;font-size:30px;color:#9fe8ff}
 #hint{left:22px;bottom:14px;font:600 14px/1.55 system-ui,sans-serif;letter-spacing:0}
+#fps{display:none;left:16px;top:108px;font:700 16px/1.35 ui-monospace,Consolas,monospace;letter-spacing:0;background:rgba(8,10,18,.72);border:1px solid rgba(255,210,31,.45);border-radius:8px;padding:6px 10px;white-space:pre}
+#fps.on{display:block}
 #feed{right:22px;top:118px;text-align:right;font-size:20px;color:#ffe9a6}
 #feed div{animation:feed 4s forwards}
 #banner{left:5vw;width:90vw;top:17%;text-align:center;opacity:0}
@@ -65,6 +67,7 @@ kbd{background:#fff;color:#111;border-radius:5px;padding:1px 7px;font:700 14px s
 #confetti i{position:absolute;top:0;border-radius:2px}
 #fade{position:fixed;inset:0;background:#000;pointer-events:none;opacity:0}
 body.cine #scoreBox,body.cine #timer,body.cine #carsBox,body.cine #speed,body.cine #live,body.cine #feed,body.cine #hint{display:none}
+body.cine #fps.on{display:block}
 @keyframes drop{0%{opacity:0;transform:translateY(-80vh) rotate(-30deg)}50%{opacity:1;transform:translateY(0) scale(1.3,.7)}68%{transform:translateY(-.22em) scale(.92,1.12)}84%{transform:translateY(0) scale(1.08,.94)}100%{opacity:1;transform:none}}
 @keyframes bob{from{transform:translateY(0) scale(1)}to{transform:translateY(-16px) scale(1.07)}}
 </style>
@@ -79,6 +82,7 @@ body.cine #scoreBox,body.cine #timer,body.cine #carsBox,body.cine #speed,body.ci
 <div class="hud" id="live"></div>
 <div class="hud" id="feed"></div>
 <div class="hud" id="hint"></div>
+<div class="hud" id="fps"></div>
 <div id="flash"></div>
 <div id="confetti"></div>
 <div id="overlay"><div id="card"></div></div>
@@ -134,9 +138,9 @@ const PAINTS = [
 ];
 
 // ---------- renderer, sky and light ----------
-const LOW = !!window.MT_LOW;   // Vega 8 scene budget on the Batocera box: thinner crowd, 1024 shadows
+const LOW = !!window.MT_LOW;   // Vega 8 scene budget on the Batocera box: thinner crowd, shorter tracks
 const BOX = !!(window.MT_BOX || window.MT_LOW);   // running on the Batocera console
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !BOX, powerPreference: 'high-performance' });
 
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .74;
@@ -145,7 +149,7 @@ scene.fog = new THREE.Fog(0x1c2740, 62, 390);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 6000);
 // Screen effects, three levels. 2 BEST: soft contact shadows + glow + film look. 1 GOOD: glow + film look. 0 FAST: none.
 // The level is remembered, and drops by itself if the picture turns jerky (see frame()).
-const QNAMES = ['FAST', 'GOOD', 'BEST']; let QL = BOX ? 1 : 0, qAuto = true; try { if (localStorage.mtaQ != null) QL = clamp(+localStorage.mtaQ | 0, 0, 2); } catch (e) { }
+const QNAMES = ['FAST', 'GOOD', 'BEST']; let QL = 0, qAuto = true; try { if (localStorage.mtaQ != null) QL = clamp(+localStorage.mtaQ | 0, 0, 2); } catch (e) { }
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
 // The scene is drawn once into its own smooth-edged buffer and copied in, so the later full-screen steps do not each pay for edge smoothing.
 const msaaRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
@@ -184,8 +188,9 @@ function setQ(q, save) {
   if (save) try { localStorage.mtaQ = q; } catch (e) { }
 }
 function resize() {
-  const budget = BOX ? 1920*1080 : [1600*900, 1920*1080, 2304*1296][QL];
-  const pr = Math.min(devicePixelRatio || 1, BOX ? 1 : 1.5, Math.sqrt(budget / (innerWidth*innerHeight))) * (BOX ? 1 : renderScale);
+  // The TV stays 1080p. The Batocera box draws fewer pixels and the canvas is stretched back up.
+  const budget = BOX ? 1280*720 : [1600*900, 1920*1080, 2304*1296][QL];
+  const pr = Math.min(devicePixelRatio || 1, BOX ? 1 : 1.5, Math.sqrt(budget / (innerWidth*innerHeight))) * renderScale;
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false);
   // Use physical pixels directly so a resize only reallocates the buffers once.
   if (QL) {
@@ -233,7 +238,7 @@ sky.userData.noAO = true; scene.add(sky);
 scene.add(new THREE.HemisphereLight(0xc5dcff, 0x8a5a32, 1.08));
 const fillLight = new THREE.DirectionalLight(0xc5ddff, 1.38); fillLight.position.set(1,.7,1); scene.add(fillLight);
 const sun = new THREE.DirectionalLight(0xffe2b8, 3.15);
-sun.castShadow = true; sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
+sun.castShadow = true; sun.shadow.mapSize.set(BOX ? 512 : LOW ? 1024 : 2048, BOX ? 512 : LOW ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 320 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2;
 scene.add(sun, sun.target);
@@ -451,7 +456,7 @@ function updateShots(dt){
   mergeStatic(towers, { deep:true });
   const bulbs=new THREE.BufferGeometry();
   bulbs.setAttribute('position',new THREE.Float32BufferAttribute(lights,3));
-  const haze=new THREE.Points(bulbs,new THREE.PointsMaterial({map:glint,size:42,color:0xd7e8ff,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));
+  const haze=new THREE.Points(bulbs,new THREE.PointsMaterial({map:glint,size:BOX ? 28 : 42,color:0xd7e8ff,transparent:true,opacity:BOX ? .38 : .5,depthWrite:false,blending:THREE.AdditiveBlending}));
   scene.add(haze);
   // Cheap stadium dressing: shared poles and five flag colours, merged so the chip still draws a handful of meshes.
   {
@@ -1927,7 +1932,7 @@ function layTrack(i, cp, n, sd) {   // cp: where the tyre touches, n: ground nor
 // ---------- dust and debris ----------
 const puffTex = canvasTex(64, 64, g => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
 const puffs = []; let puffI = 0;
-for (let i = 0; i < 180; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; scene.add(s); puffs.push({ s, life: 0, max: 1, v: [0, 0, 0], size: 1, grow: 1, grav: 0, a: 1 }); }
+for (let i = 0; i < (BOX ? 72 : 180); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; scene.add(s); puffs.push({ s, life: 0, max: 1, v: [0, 0, 0], size: 1, grow: 1, grav: 0, a: 1 }); }
 function puff(x, y, z, color, size, life, vx, vy, vz, grow = 2, grav = 0, a = .55) {
   const p = puffs[puffI++ % puffs.length]; p.s.position.set(x, y, z); p.s.material.color.setHex(color); p.s.visible = true;
   Object.assign(p, { life, max: life, v: [vx, vy, vz], size, grow, grav, a });
@@ -1993,7 +1998,7 @@ function debrisUpdate(dt) {
     d.mesh.instanceMatrix.needsUpdate = true;
   }
 }
-function dustBurst(x, y, z, n, spread, up) { const count = LOW ? Math.max(3, n * .7 | 0) : n; for (let i = 0; i < count; i++) puff(x + (Math.random() - .5) * spread, y + .3, z + (Math.random() - .5) * spread, 0xd2b48a, 1.7 + Math.random(), 1.15 + Math.random() * .7, (Math.random() - .5) * 5, up * Math.random(), (Math.random() - .5) * 5, 3.4, 0, .5); }
+function dustBurst(x, y, z, n, spread, up) { const count = BOX ? Math.max(2, n * .4 | 0) : LOW ? Math.max(3, n * .7 | 0) : n; for (let i = 0; i < count; i++) puff(x + (Math.random() - .5) * spread, y + .3, z + (Math.random() - .5) * spread, 0xd2b48a, (BOX ? 1.25 : 1.7) + Math.random(), 1.15 + Math.random() * .7, (Math.random() - .5) * 5, up * Math.random(), (Math.random() - .5) * 5, BOX ? 2.4 : 3.4, 0, .5); }
 
 // ---------- sound (all made in code, no files) ----------
 let AC = null, eng = null, master = null, sfxBus = null, muted = /[?&]mute\b/.test(location.search);   // Add ?mute to start silently.
@@ -2163,7 +2168,7 @@ function readInput() {
     const b = i => gp.buttons[i] ? gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0;
     thr = Math.max(thr, b(7), b(0)); brk = Math.max(brk, b(6), b(2)); hb = Math.max(hb, b(1), b(5)); pitchIn = Math.max(pitchIn, (gp.axes[1] || 0) > .4 ? 1 : 0);
     const ax = Math.abs(gp.axes[0] || 0) > .15 ? gp.axes[0] : 0; st = clamp(st - ax + b(14) - b(15), -1, 1);
-    for (const [i, code] of [[9, 'Enter'], [3, 'KeyR'], [14, 'ArrowLeft'], [15, 'ArrowRight'], [8, 'Escape'], [0, 'PadA'], [4, 'KeyH'], [2, 'KeyF'], [11, 'KeyM'], [10, 'KeyG']]) { const on = b(i) > .5; if (on && !padPrev[i]) onPress(code); padPrev[i] = on; }
+    for (const [i, code] of [[9, 'Enter'], [3, 'KeyR'], [14, 'ArrowLeft'], [15, 'ArrowRight'], [8, 'Escape'], [0, 'PadA'], [4, 'KeyH'], [2, 'KeyF'], [11, 'KeyM'], [10, 'KeyG'], [12, 'F8']]) { const on = b(i) > .5; if (on && !padPrev[i]) onPress(code); padPrev[i] = on; }
   }
   Object.assign(input, { thr, brk, steer: st, hb, wheelie: pitchIn }, S.mode === 'intro' ? introInput() : null, MT.override || {});
 }
@@ -2171,6 +2176,7 @@ function onPress(code) {
   audioInit();
   if (S.mode === 'gate') { startIntro(); return; }
   if (code === 'KeyG') { qAuto = false; setQ((QL + 1) % 3, true); banner('PICTURE: ' + QNAMES[QL], '', ''); return; }
+  if (code === 'F8' || code === 'Backquote') { fpsOn = !fpsOn; $('fps').classList.toggle('on', fpsOn); return; }
   if (code === 'KeyM') { muted = !muted; if (master) master.gain.value = muted ? 0 : .85; return; }
   if (code === 'KeyH') { if (PAINTS[S.paint].dino) sfx.roar(); else if (PAINTS[S.paint].zomb) sfx.groan(); else sfx.horn(); dragonFire.horn = performance.now(); return; }
   if (S.mode === 'intro') { if (intro.real > .6) finishIntro(); return; }   // any button skips the title sequence
@@ -2250,7 +2256,7 @@ function menuCard(drop) {
   <p>${kbdHelp}</p><p>In the air: <kbd>R2</kbd> lifts the nose (backflip!) &nbsp; <kbd>L2</kbd> drops it. Land on your wheels to score.</p>
   <p>2 minutes on the clock · crush cars · hit the jumps · spin donuts · chain tricks for a COMBO</p>
   ${boardHTML(loadBoard(), null, 5)}
-  <div class="go">PRESS ${PS.x} TO DRIVE</div><p><kbd>D-pad</kbd> pick a truck &nbsp; <kbd>R3</kbd> sound &nbsp; <kbd>L3</kbd> picture quality &nbsp; Best score: ${S.best}</p>
+  <div class="go">PRESS ${PS.x} TO DRIVE</div><p><kbd>D-pad</kbd> pick a truck &nbsp; <kbd>D-pad up</kbd> frame time &nbsp; <kbd>R3</kbd> sound &nbsp; <kbd>L3</kbd> picture quality &nbsp; Best score: ${S.best}</p>
   ${BOX ? '<p>Hold <kbd>SHARE</kbd> + <kbd>OPTIONS</kbd> together to quit</p>' : '<p class="kb">Keyboard: arrows drive · Shift wheelie · Space handbrake · R flip &amp; repair · H horn · Enter start · M sound</p>'}</div>`;
 }
 function showMenu() {
@@ -2717,8 +2723,8 @@ function step() {
     const cp = inC[i] && !wheelZone[i] ? ctrl.wheelContactPoint(i) : null; if (!cp) { trk[i].on = false; continue; }
     const n = ctrl.wheelContactNormal(i) || YAX, k = LEFT.x * n.x + LEFT.y * n.y + LEFT.z * n.z; wPos.set(LEFT.x - n.x * k, LEFT.y - n.y * k, LEFT.z - n.z * k).normalize();
     if (speed > .3) layTrack(i, cp, n, wPos);
-    if (driving && i >= 2 && (thr > 0 && speed < 15 || Math.abs(v.x * LEFT.x + v.z * LEFT.z) > 3) && Math.random() < (LOW ? .45 : .7))
-      puff(cp.x, cp.y + .2, cp.z, 0x4a3018, .18 + Math.random() * .18, .95, -FWD.x * (3 + Math.random() * 5) + (Math.random() - .5) * 3, 3 + Math.random() * 5, -FWD.z * (3 + Math.random() * 5) + (Math.random() - .5) * 3, .4, 12, .85);
+    if (driving && i >= 2 && (thr > 0 && speed < 15 || Math.abs(v.x * LEFT.x + v.z * LEFT.z) > 3) && Math.random() < (BOX ? .22 : LOW ? .45 : .7))
+      puff(cp.x, cp.y + .2, cp.z, 0x4a3018, .16 + Math.random() * .14, .8, -FWD.x * (3 + Math.random() * 5) + (Math.random() - .5) * 3, 3 + Math.random() * 5, -FWD.z * (3 + Math.random() * 5) + (Math.random() - .5) * 3, .4, 12, .7);
   }
 
   // air tricks: add up how far the truck turns while nothing is touching, score it when the wheels come down
@@ -2760,9 +2766,9 @@ function step() {
   if (p.y < -6 || Math.abs(p.x) > HX + 6 || Math.abs(p.z) > HZ + 6) spawnTruck();
 
   // tyre dust
-  if (contacts > 0 && driving && ((thr > 0 && speed < 9) || Math.abs(v.x * LEFT.x + v.z * LEFT.z) > 4) && Math.random() < .5) {
+  if (contacts > 0 && driving && ((thr > 0 && speed < 9) || Math.abs(v.x * LEFT.x + v.z * LEFT.z) > 4) && Math.random() < (BOX ? .28 : .5)) {
     const i = 2 + (Math.random() < .5 ? 0 : 1), wx = p.x + LEFT.x * WX[i] + FWD.x * WZ[i], wz = p.z + LEFT.z * WX[i] + FWD.z * WZ[i];
-    if (inC[i]) puff(wx, .4, wz, 0xd2b48a, 1.55, 1.15, -FWD.x * 3 + (Math.random() - .5) * 2, 1.5, -FWD.z * 3 + (Math.random() - .5) * 2, 3.4, 0, .46);
+    if (inC[i]) puff(wx, .4, wz, 0xd2b48a, BOX ? 1.15 : 1.55, BOX ? .85 : 1.15, -FWD.x * 3 + (Math.random() - .5) * 2, 1.5, -FWD.z * 3 + (Math.random() - .5) * 2, BOX ? 2.4 : 3.4, 0, .4);
   }
   tr.stuck = driving && thr > 0 && speed < .6 && contacts >= 2 ? tr.stuck + DT : 0;
   tr.beached = driving && speed < 1 && (contacts < 3 || UP.y < .8) && UP.y >= .35 ? (tr.beached || 0) + DT : 0;   // hung up on a ramp edge with wheels in the air
@@ -2979,32 +2985,50 @@ truckG.traverse(o=>{
   renderer.setViewport(0,0,innerWidth,innerHeight);
 }
 bootIntro();
-let last = performance.now(), sampleTime = 0, sampleFrames = 0;
+let last = performance.now(), sampleTime = 0, sampleFrames = 0, sampleWall = 0;
 function tick(real) {
   const dt = real * introTick(real);
   acc = Math.min(acc+dt,6*DT);
   while (acc >= DT) { step(); acc -= DT; }
   render(dt);
 }
+let fpsOn = /[?&]fps\b/.test(location.search), fpsFrames = 0, fpsWorst = 0, fpsClock = performance.now(), fpsLogAt = 0;
+if (fpsOn) $('fps').classList.add('on');
+function noteFrame(ms) {
+  fpsFrames++; fpsWorst = Math.max(fpsWorst, ms);
+  const now = performance.now();
+  if (now - fpsClock < 500) return;
+  const fps = fpsFrames * 1000 / (now - fpsClock), canvas = renderer.domElement;
+  const line = `${fps.toFixed(0)} fps  ${ms.toFixed(1)} ms  worst ${fpsWorst.toFixed(1)}\n${QNAMES[QL]}  ${canvas.width}x${canvas.height}  scale ${renderScale.toFixed(2)}`;
+  if (fpsOn) $('fps').textContent = line;
+  if (now - fpsLogAt >= 2000) {
+    console.log(`MTA fps=${fps.toFixed(1)} ms=${ms.toFixed(1)} worst=${fpsWorst.toFixed(1)} q=${QNAMES[QL]} scale=${renderScale.toFixed(2)} canvas=${canvas.width}x${canvas.height}`);
+    fpsLogAt = now;
+  }
+  fpsFrames = 0; fpsWorst = 0; fpsClock = now;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   if (MT.paused || document.hidden) { last = now; return; }
   const raw = Math.max(0,now-last); last = now;
-  // Count long frames too. A short stall cannot on its own reduce quality.
-  if (qAuto && renderScale>.72 && raw<1000 && S.mode!=='gate') {
-    sampleTime += Math.min(raw,120); sampleFrames++;
-    if (sampleTime>=1600) {
-      if (sampleTime/sampleFrames>(BOX ? 17.5 : 21)) {
+  noteFrame(raw);
+  // The window is one second of wall time, so a slow box steps down promptly.
+  // Each sample is capped at 120 ms, so one hitch cannot drop the picture by itself.
+  // Auto drops are not saved, so the next launch starts from the remembered picture level.
+  if (qAuto && S.mode!=='gate') {
+    sampleWall += raw; sampleTime += Math.min(raw,120); sampleFrames++;
+    if (sampleWall>=1000) {
+      if (sampleTime/sampleFrames>(BOX ? 17.2 : 21)) {
         if (QL===2) setQ(1,false);
-        else if (BOX && QL===1) setQ(0,false);
-        else { renderScale=renderScale===1 ? .85 : .7; resize(); }
+        else if (QL===1) setQ(0,false);
+        else if (renderScale>.56) { renderScale = renderScale>0.85 ? .85 : renderScale>0.7 ? .7 : .55; resize(); }
       }
-      sampleTime=sampleFrames=0;
+      sampleTime=sampleFrames=sampleWall=0;
     }
   }
   tick(Math.min(.1,raw/1000));
 }
-document.addEventListener('visibilitychange',()=>{ last=performance.now(); sampleTime=sampleFrames=0; });
+document.addEventListener('visibilitychange',()=>{ last=performance.now(); sampleTime=sampleFrames=sampleWall=0; });
 MT.tick = tick; MT.setPaint = setPaint; MT.parked = parked; MT.truckG = truckG; MT.PAINTS = PAINTS; MT.PHOTO = PHOTO; MT.setQ = setQ; MT.q = () => QL; MT.post = { composer, aoPass, bloomPass, gradePass }; MT.cam = { camera, camPos, camLook }; MT.E = E; MT.engineDSP = engineDSP; MT.audio = () => ({ state: AC && AC.state, node: !!(eng && eng.node), worklet: !!(eng && eng.rpm) });
 requestAnimationFrame(frame);
 </script>
