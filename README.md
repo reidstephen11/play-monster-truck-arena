@@ -24,6 +24,7 @@ It has to be served that way; opening `index.html` straight from Finder will not
 | L1 | H | Horn |
 | R3 (press the right stick) | M | Sound on/off |
 | L3 (press the left stick) | G | Picture level: BEST, GOOD, FAST |
+| D-pad up | F8 or ` | Frame-time readout on or off |
 | SHARE | Esc | Back to the menu |
 
 The hints on screen name the PS4 buttons.
@@ -81,7 +82,7 @@ The engine is the main sound and is made in code, with no sound files. `engineDS
 
 ## Picture (3 Dec 2026)
 
-- **Screen effects** (`vendor/post`, three.js add-ons): soft contact shadows, glow on bright lights and chrome, and a film look (contrast, cool shadows, darker corners, grain). Three levels: BEST, GOOD (no contact shadows), FAST (none). The level is remembered in `localStorage.mtaQ`. On the Batocera box a fresh install starts at GOOD and draws 1920×1080; if a stretch of frames stays under about 57 a second, GOOD drops to FAST and the picture stays at 1080p. `GTAOPass.js` has one local change: it also skips sprites and anything with `userData.noAO`.
+- **Screen effects** (`vendor/post`, three.js add-ons): soft contact shadows, glow on bright lights and chrome, and a film look (contrast, cool shadows, darker corners, grain). Three levels: BEST, GOOD (no contact shadows), FAST (none). The level is remembered in `localStorage.mtaQ`. On the Batocera box a fresh install starts at FAST and draws 1280×720, stretched to the 1080p TV. If a stretch of frames stays under about 58 a second, the picture drops one step, then the internal scale drops. Auto drops are not saved. `GTAOPass.js` has one local change: it also skips sprites and anything with `userData.noAO`.
 - **Photo textures** (`textures/`, Poly Haven, CC0; sources in `textures/SOURCE.md`): real dirt and concrete. If a file is missing the drawn textures are used.
 - **Truck and stadium**: tapered cab, wheel-arch flares, blower, mud on the sills, lettering on the tyres; a big screen at each end shows each trick.
 - **Car crush** (13 Dec 2026) uses ten sections per car, five along each side. The truck presses across the width of each tyre. A hard landing pulls nearby panels down too. Each section resists more as it flattens. `shapeCar` sets the height the truck rides over. `foldPanels` bends the bodywork and leaves dents and rubber marks where the tyres pressed.
@@ -95,10 +96,12 @@ The engine is the main sound and is made in code, with no sound files. `engineDS
 
 ## Night stadium (1 Jan 2027)
 
-Picture pass for the one Batocera machine (`docs/target-hardware.md`): native 1080p, GOOD by default, Vega 8 scene budget (`MT_LOW`) kept.
-Night sky with stars, moon and a warm horizon; brighter floodlight fill; warmer dirt; flags above the stands and tyre stacks
-along the boards; clearer crowd shirts; darker tyre tracks and thicker dust; gold-edged HUD panels and a menu card.
+Picture pass for the one Batocera machine (`docs/target-hardware.md`): night sky with stars, moon and a warm horizon; brighter floodlight fill; warmer dirt; flags above the stands and tyre stacks along the boards; clearer crowd shirts; darker tyre tracks; gold-edged HUD panels and a menu card.
 No new downloads, and the driving, scoring and damage rules are the same.
+
+## Vega 8 frame budget (2 Jan 2027)
+
+The native-1080p picture left the NUC GPU at 99% busy. The box now draws 1280×720 and stretches that to the TV, with MSAA off, a 512 shadow map, and less dust. If frames stay under about 58 a second, the internal scale then steps down to 0.85, 0.70, and 0.55. D-pad up, F8, or ` toggles a frame-time readout, and the same numbers are logged for the Batocera log.
 
 ## Working on it together
 
